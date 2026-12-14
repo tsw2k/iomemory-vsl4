@@ -906,7 +906,9 @@ static int linux_bdev_expose_disk(struct fio_bdev *bdev)
     return 0;
 
 err:
-    /* Undo work done so far. */
+    /* Undo work done so far. The disk was not added, so hide must not delete it. */
+    put_disk(disk->gd);
+    disk->gd = NULL;
     linux_bdev_hide_disk(bdev, KFIO_DISK_OP_SHUTDOWN | KFIO_DISK_OP_FORCE);
     return -ENOMEM;
 }
