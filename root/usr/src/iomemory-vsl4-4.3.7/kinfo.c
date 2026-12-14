@@ -50,6 +50,9 @@ static fio_ssize_t fio_proc_read_buffer(const char *local_buf, fio_ssize_t len,
                                         char __user *user_buf, fio_size_t count,
                                         fio_loff_t *ppos)
 {
+    if (*ppos < 0 || *ppos >= len)
+        return 0;
+
     len -= *ppos;
 
     if (len > count)
