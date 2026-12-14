@@ -13,11 +13,21 @@ dkms_versions() {
         sort -u
 }
 
+# Remove a version's build for the running kernel only: another kernel may have it installed.
 dkms_remove() {
     name=$1
     ver=$2
-    echo "Removing $name/$ver from DKMS"
-    dkms remove $name/$ver --all
+    kernel=$(uname -r)
+    state=$(dkms status -m $name -v $ver)
+    if echo "$state" | grep -qF ", $kernel, "; then
+        echo "Removing $name/$ver for $kernel from DKMS"
+        dkms remove $name/$ver -k $kernel
+    elif echo "$state" | grep -qE ': (built|installed)'; then
+        echo "Keeping $name/$ver in DKMS, it is built for another kernel"
+    else
+        echo "Removing $name/$ver from DKMS"
+        dkms remove $name/$ver --all
+    fi
 }
 
 dkms_install() {
@@ -28,12 +38,14 @@ dkms_install() {
     if ! dkms_versions $name | grep -qxF "$ver"; then
         dkms add $name/$ver
     fi
-    state=$(dkms status -m $name -v $ver -k $(uname -r))
-    if echo "$state" | grep -qE ': installed'; then
-        echo "$name/$ver is already installed for $(uname -r)"
+    kernel=$(uname -r)
+    state=$(dkms status -m $name -v $ver -k $kernel | grep -F ", $kernel, " || true)
+    # Installed, unless dkms says the installed module differs from the built one.
+    if echo "$state" | grep -qE ': installed' && ! echo "$state" | grep -qE 'Diff between|Differences between'; then
+        echo "$name/$ver is already installed for $kernel"
         return
-    elif echo "$state" | grep -qE ': built'; then
-        echo "$name/$ver is already built for $(uname -r)"
+    elif echo "$state" | grep -qE ': (built|installed)'; then
+        echo "$name/$ver is already built for $kernel"
     else
         dkms build $name/$ver
     fi
