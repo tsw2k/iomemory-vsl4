@@ -1149,6 +1149,7 @@ static int kfio_kbio_add_bio(struct kfio_bio *fbio, struct bio *bio)
         return 1;
     }
 
+    // Don't merge flush or FUA requests: only kfio_map_to_fbio() acts on those flags.
     if (bio->bi_opf & (REQ_PREFLUSH | REQ_FUA))
     {
         return 1;
@@ -1405,7 +1406,7 @@ static void kfio_preflush_completor(struct kfio_bio *fbio, uint64_t bytes_comple
     complete(&wait->done);
 }
 
-/* Flushes the card's cache ahead of a REQ_PREFLUSH bio's data and waits for it. Sleeps. */
+/* Flushes the card's cache for a REQ_PREFLUSH bio and waits: its data must not be sent before the flush is done. Sleeps. */
 static int kfio_submit_preflush(struct fio_bdev *bdev, struct bio *bio)
 {
     struct kfio_preflush_wait wait;
