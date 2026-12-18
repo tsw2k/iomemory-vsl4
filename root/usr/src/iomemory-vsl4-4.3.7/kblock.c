@@ -875,7 +875,7 @@ static int linux_bdev_expose_disk(struct fio_bdev *bdev)
 
         if (add_error != 0)
         {
-            put_disk(disk->gd);
+            PUT_UNADDED_DISK(disk->gd);
             disk->gd = NULL;
             linux_bdev_hide_disk(bdev, KFIO_DISK_OP_SHUTDOWN | KFIO_DISK_OP_FORCE);
             return add_error;
@@ -884,7 +884,7 @@ static int linux_bdev_expose_disk(struct fio_bdev *bdev)
     else
     {
         /* Release gendisk allocated above. */
-        put_disk(disk->gd);
+        PUT_UNADDED_DISK(disk->gd);
 
         /*
          * Break the link, so that linux_bdev_hid_disk does not attempt to
@@ -907,7 +907,7 @@ static int linux_bdev_expose_disk(struct fio_bdev *bdev)
 
 err:
     /* Undo work done so far. The disk was not added, so hide must not delete it. */
-    put_disk(disk->gd);
+    PUT_UNADDED_DISK(disk->gd);
     disk->gd = NULL;
     linux_bdev_hide_disk(bdev, KFIO_DISK_OP_SHUTDOWN | KFIO_DISK_OP_FORCE);
     return -ENOMEM;

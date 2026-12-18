@@ -94,6 +94,12 @@
 #endif /* KFIOC_X_GENHD_PART0_IS_A_POINTER */
 
 
+#if KFIOC_X_HAS_BLK_CLEANUP_DISK
+#define PUT_UNADDED_DISK(gd) blk_cleanup_disk(gd)
+#else
+#define PUT_UNADDED_DISK(gd) put_disk(gd)
+#endif /* KFIOC_X_HAS_BLK_CLEANUP_DISK */
+
 #if KFIOC_X_VOID_ADD_DISK
 #define ADD_DISK(gd) (add_disk(gd), 0)
 #else

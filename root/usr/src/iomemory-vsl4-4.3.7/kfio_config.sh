@@ -83,6 +83,7 @@ KFIOC_X_BLK_ALLOC_QUEUE_NODE_EXISTS
 KFIOC_X_BLK_ALLOC_QUEUE_EXISTS
 KFIOC_X_BLK_ALLOC_DISK_EXISTS
 KFIOC_X_BLK_ALLOC_DISK_HAS_QUEUE_LIMITS
+KFIOC_X_HAS_BLK_CLEANUP_DISK
 KFIOC_X_HAS_MAKE_REQUEST_FN
 KFIOC_X_GENHD_PART0_IS_A_POINTER
 KFIOC_X_BIO_HAS_BI_BDEV
@@ -385,6 +386,27 @@ void kfioc_check_blk_alloc_disk(void)
   int node = 1;
 
   gd = blk_alloc_disk(node);
+}
+'
+    kfioc_test "$test_code" "$test_flag" 1 -Werror
+}
+
+# flag:            KFIOC_X_HAS_BLK_CLEANUP_DISK
+# usage:           1   Kernels that have blk_cleanup_disk
+#                  0   Kernels where put_disk releases the queue of the disk
+# kernel_version:  5.14 added blk_cleanup_disk next to blk_alloc_disk, 6.0 removed it
+#                  when the disk came to own its queue
+KFIOC_X_HAS_BLK_CLEANUP_DISK()
+{
+    local test_flag="$1"
+    local test_code='
+#include <linux/blkdev.h>
+void kfioc_check_blk_cleanup_disk(void);
+void kfioc_check_blk_cleanup_disk(void)
+{
+  struct gendisk *gd = NULL;
+
+  blk_cleanup_disk(gd);
 }
 '
     kfioc_test "$test_code" "$test_flag" 1 -Werror
