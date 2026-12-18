@@ -969,11 +969,11 @@ static int linux_bdev_hide_disk(struct fio_bdev *bdev, uint32_t opflags)
 
         fusion_spin_unlock_irqrestore(&disk->queue_lock);
 
-        /* Wait for all IO against bdev to finish. */
-        fio_bdev_drain_wait(bdev);
-
         /* Tell Linux that disk is gone. */
         del_gendisk(disk->gd);
+
+        /* Wait for all IO against bdev to finish. */
+        fio_bdev_drain_wait(bdev);
 
         /*
          * If we have block device for the whole disk, wait for all
@@ -1011,6 +1011,9 @@ static int linux_bdev_hide_disk(struct fio_bdev *bdev, uint32_t opflags)
                      fusion_condvar_wait(&disk->state_cv, &disk->state_lk);
                  }
                  fusion_cv_unlock_irq(&disk->state_lk);
+
+                 mutex_lock(SHUTDOWN_MUTEX);
+                 mutex_unlock(SHUTDOWN_MUTEX);
              }
              else
              {
@@ -1023,7 +1026,7 @@ static int linux_bdev_hide_disk(struct fio_bdev *bdev, uint32_t opflags)
                  * to the parent device, if any. This allows lower levels of the driver to
                  * finish tearing the underlying infrastructure down.
                  */
-                if (fusion_atomic32_decr(&disk->ref_count) > 0)
+                if (fusion_atomic32_exchange(&disk->ref_count, 0) > 0)
                 {
                     fio_bdev_release(bdev);
                 }
@@ -1600,10 +1603,12 @@ static struct kfio_bio *kfio_map_to_fbio(struct request_queue *queue, struct bio
     return fbio;
 }
 
+/* Drops the queue reference each plugged bio took, once all of them are sent. */
 static void kfio_kickoff_plugged_io(struct request_queue *q, struct bio *bio)
 {
     struct bio *tail, *next;
     struct kfio_bio *fbio;
+    unsigned long plugged = 0;
 
     tail = NULL;
     fbio = NULL;
@@ -1611,6 +1616,7 @@ static void kfio_kickoff_plugged_io(struct request_queue *q, struct bio *bio)
     {
         next = bio->bi_next;
         bio->bi_next = NULL;
+        plugged++;
 
         if (fbio)
         {
@@ -1646,6 +1652,8 @@ static void kfio_kickoff_plugged_io(struct request_queue *q, struct bio *bio)
     {
         kfio_bio_submit(fbio);
     }
+
+    percpu_ref_put_many(&q->q_usage_counter, plugged);
 }
 
 static int kfio_bio_should_submit_now(struct bio *bio)
@@ -2023,6 +2031,7 @@ KFIO_SUBMIT_BIO
         /*
          * Queue up
          */
+        percpu_ref_get(&queue->q_usage_counter);
         ret = kfio_add_bio_to_plugged_list(plug_data, bio);
 
         if (ret != NULL)
