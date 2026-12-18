@@ -465,6 +465,12 @@ int kfio_sgl_dma_map(kfio_sg_list_t *sgl, kfio_dma_cookie_t *_cookie, kfio_dma_m
     i = dma_map_sg(&cookie->pci_dev->dev, lsg->sl, lsg->num_entries,
                     dir == IODRIVE_DMA_DIR_READ ? DMA_FROM_DEVICE : DMA_TO_DEVICE);
     lsg->num_mapped = i;
+    // dma_map_sg() has undone its own failure; the list must not be unmapped again.
+    if (i == 0 && lsg->num_entries > 0)
+    {
+        cookie->pci_dir = -1;
+        return -EINVAL;
+    }
     if (i < lsg->num_entries)
     {
         goto bail;
